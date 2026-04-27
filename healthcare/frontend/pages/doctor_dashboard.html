@@ -1,0 +1,568 @@
+doctor_dashboard.html
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doctor Dashboard – MedSync AI</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .otp-verify-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .otp-verify-group input {
+            width: 48px;
+            height: 56px;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+            color: #1e293b;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .otp-verify-group input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+            outline: none;
+            background: #fff;
+        }
+
+        .otp-info-text {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+        }
+
+        .otp-info-text strong {
+            color: var(--text);
+        }
+
+        .otp-error {
+            text-align: center;
+            color: #dc2626;
+            font-size: 0.85rem;
+            margin-top: 8px;
+            min-height: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <svg viewBox="0 0 32 32" fill="none">
+                    <rect width="32" height="32" rx="8" fill="#2563eb" />
+                    <path d="M16 8v16M8 16h16" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+                </svg>
+                MedSync AI
+            </a>
+            <ul class="navbar-nav">
+                <li><a href="/doctor/dashboard" class="active">Dashboard</a></li>
+            </ul>
+            <div class="nav-user">
+                <span class="nav-user-name" id="userName"></span>
+                <button class="btn btn-sm btn-secondary" onclick="API.logout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard">
+        <div class="container">
+            <div class="dash-header">
+                <h1>Doctor Dashboard</h1>
+                <p id="doctorMeta"></p>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="statToday">0</div>
+                    <div class="stat-label">Today's Appointments</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statTotal">0</div>
+                    <div class="stat-label">Total Appointments</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statSlots">0</div>
+                    <div class="stat-label">Active Slots</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statCompleted">0</div>
+                    <div class="stat-label">Completed</div>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('appointments', this)">Appointments</button>
+                <button class="tab-btn" onclick="switchTab('slots', this)">Weekly Availability</button>
+                <button class="tab-btn" onclick="switchTab('profile', this)">Profile</button>
+            </div>
+
+            <!-- Appointments Tab -->
+            <div class="tab-content active" id="tab-appointments">
+                <div class="section-header"
+                    style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                    <h2 style="margin:0">Appointments</h2>
+                    <select class="form-input" style="width:auto" id="aptFilter" onchange="renderAppointments()">
+                        <option value="all">All</option>
+                        <option value="scheduled">Scheduled</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div class="appointment-list" id="appointmentList">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+
+            <!-- Slots Tab -->
+            <div class="tab-content" id="tab-slots" style="display:none">
+                <div class="section-header"
+                    style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                    <h2 style="margin:0">Weekly Availability</h2>
+                    <button class="btn btn-primary btn-sm" onclick="saveAvailability()">Save Pattern</button>
+                </div>
+                <div class="card" style="margin-bottom:16px;padding:20px">
+                    <div class="form-group" style="max-width:220px;margin-bottom:16px">
+                        <label class="form-label">Slot Duration (minutes)</label>
+                        <input type="number" class="form-input" id="slotDuration" min="15" step="15" value="30">
+                    </div>
+                    <div id="weeklyAvailabilityForm" style="display:grid;gap:12px">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+                <div class="section-header"
+                    style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                    <h3 style="margin:0">Monthly Preview</h3>
+                    <div class="form-group" style="max-width:220px;margin-bottom:0">
+                        <input type="month" class="form-input" id="slotMonthFilter" onchange="loadSlots()">
+                    </div>
+                </div>
+                <div class="slot-grid" id="slotList" style="gap:12px">
+                    <div class="spinner" style="grid-column:1/-1"></div>
+                </div>
+            </div>
+
+            <!-- Profile Tab -->
+            <div class="tab-content" id="tab-profile" style="display:none">
+                <div class="card" style="max-width:600px;margin:0 auto;padding:32px">
+                    <h2 style="margin-top:0">Edit Profile</h2>
+                    <form id="profileForm" onsubmit="saveProfile(event)">
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" class="form-input" id="profileName" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Hospital</label>
+                            <input type="text" class="form-input" id="profileHospital">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Experience (years)</label>
+                            <input type="number" class="form-input" id="profileExperience" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Bio</label>
+                            <textarea class="form-input" id="profileBio" rows="4"
+                                placeholder="Brief professional bio"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%">Save Changes</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OTP Verification Modal (Doctor enters patient OTP to complete appointment) -->
+    <div class="modal-overlay hidden" id="otpVerifyModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>🔐 Verify Patient OTP</h3>
+                <button class="modal-close" onclick="closeModal('otpVerifyModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="otp-info-text">
+                    Ask the patient for their <strong>6-digit OTP</strong> to verify and complete this consultation.
+                </p>
+                <p class="otp-info-text" id="otpPatientInfo"></p>
+                <div class="otp-verify-group" id="doctorOtpInputs">
+                    <input type="text" maxlength="1" oninput="docOtpNext(this, 0)" onkeydown="docOtpBack(event, 0)">
+                    <input type="text" maxlength="1" oninput="docOtpNext(this, 1)" onkeydown="docOtpBack(event, 1)">
+                    <input type="text" maxlength="1" oninput="docOtpNext(this, 2)" onkeydown="docOtpBack(event, 2)">
+                    <input type="text" maxlength="1" oninput="docOtpNext(this, 3)" onkeydown="docOtpBack(event, 3)">
+                    <input type="text" maxlength="1" oninput="docOtpNext(this, 4)" onkeydown="docOtpBack(event, 4)">
+                    <input type="text" maxlength="1" oninput="docOtpNext(this, 5)" onkeydown="docOtpBack(event, 5)">
+                </div>
+                <div class="otp-error" id="otpVerifyError"></div>
+            </div>
+            <div class="modal-footer" style="justify-content:center">
+                <button class="btn btn-secondary" onclick="closeModal('otpVerifyModal')">Cancel</button>
+                <button class="btn btn-success" id="verifyCompleteBtn" onclick="verifyAndComplete()">✓ Verify &
+                    Complete</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let currentUser = null;
+        let allAppointments = [];
+        let allSlots = [];
+        let weeklyAvailability = [];
+        let verifyAptId = null;
+        const weekdayLabels = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await requireAuth('doctor');
+            if (!currentUser) return;
+            document.getElementById('userName').textContent = currentUser.full_name;
+            document.getElementById('doctorMeta').textContent =
+                `${currentUser.specialization} · ${currentUser.hospital || ''} · ${currentUser.experience_years || 0} yrs experience`;
+
+            document.getElementById('slotMonthFilter').value = new Date().toISOString().slice(0, 7);
+
+            if (currentUser.full_name) document.getElementById('profileName').value = currentUser.full_name;
+            if (currentUser.hospital) document.getElementById('profileHospital').value = currentUser.hospital;
+            if (currentUser.experience_years) document.getElementById('profileExperience').value = currentUser.experience_years;
+            if (currentUser.bio) document.getElementById('profileBio').value = currentUser.bio;
+
+            loadAppointments();
+            loadAvailability();
+            loadSlots();
+        });
+
+        function switchTab(tab, btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            document.getElementById(`tab-${tab}`).style.display = 'block';
+        }
+
+        // --- Appointments ---
+        async function loadAppointments() {
+            try {
+                const result = await API.get('/api/appointments/doctor');
+                if (result.success) {
+                    allAppointments = result.data;
+                    updateStats();
+                    renderAppointments();
+                }
+            } catch (e) {
+                document.getElementById('appointmentList').innerHTML =
+                    '<div class="empty-state"><p>Failed to load appointments</p></div>';
+            }
+        }
+
+        function updateStats() {
+            const today = new Date().toISOString().split('T')[0];
+            const todayApts = allAppointments.filter(a => a.slot_date === today && !['cancelled', 'emergency_cancelled'].includes(a.status));
+            const completed = allAppointments.filter(a => a.status === 'completed');
+
+            document.getElementById('statToday').textContent = todayApts.length;
+            document.getElementById('statTotal').textContent = allAppointments.length;
+            document.getElementById('statCompleted').textContent = completed.length;
+        }
+
+        function renderAppointments() {
+            const listEl = document.getElementById('appointmentList');
+            const filter = document.getElementById('aptFilter').value;
+            let filtered = allAppointments;
+
+            if (filter === 'scheduled') {
+                filtered = filtered.filter(a => ['scheduled', 'rescheduled', 'otp_pending'].includes(a.status));
+            } else if (filter === 'completed') {
+                filtered = filtered.filter(a => a.status === 'completed');
+            } else if (filter === 'cancelled') {
+                filtered = filtered.filter(a => ['cancelled', 'emergency_cancelled'].includes(a.status));
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '<div class="empty-state"><h3>No appointments</h3></div>';
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(a => {
+                const date = new Date(a.slot_date);
+                const day = date.getDate();
+                const month = date.toLocaleString('default', { month: 'short' });
+                const isActive = ['scheduled', 'rescheduled'].includes(a.status);
+
+                return `
+                    <div class="appointment-item" style="flex-wrap:wrap;gap:12px">
+                        <div class="apt-info">
+                            <div class="apt-date">
+                                <div class="day">${day}</div>
+                                <div class="month">${month}</div>
+                            </div>
+                            <div class="apt-details">
+                                <h4>${a.patient_name}</h4>
+                                <p>${a.start_time} - ${a.end_time}</p>
+                                <p style="font-size:0.75rem;color:var(--text-light)">ID: ${a.appointment_id}</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <span class="status-badge status-${a.status}">${a.status.replace('_', ' ')}</span>
+                            ${isActive ? `
+                                <button class="btn btn-sm btn-success" onclick="openVerifyOTP(${a.id}, '${a.patient_name.replace(/'/g, "\\'")}')">🔐 Verify & Complete</button>
+                                <button class="btn btn-sm btn-danger" onclick="emergencyCancel(${a.id})">🚨 Emergency</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- OTP Verification to Complete ---
+        function openVerifyOTP(aptId, patientName) {
+            verifyAptId = aptId;
+            document.getElementById('otpPatientInfo').innerHTML =
+                `Patient: <strong>${patientName}</strong>`;
+            document.getElementById('otpVerifyError').textContent = '';
+            document.querySelectorAll('#doctorOtpInputs input').forEach(i => i.value = '');
+            document.getElementById('otpVerifyModal').classList.remove('hidden');
+            // Focus the first input
+            setTimeout(() => document.querySelector('#doctorOtpInputs input').focus(), 100);
+        }
+
+        function docOtpNext(el, idx) {
+            const inputs = document.querySelectorAll('#doctorOtpInputs input');
+            if (el.value && idx < 5) {
+                inputs[idx + 1].focus();
+            }
+        }
+
+        function docOtpBack(e, idx) {
+            if (e.key === 'Backspace' && !e.target.value && idx > 0) {
+                const inputs = document.querySelectorAll('#doctorOtpInputs input');
+                inputs[idx - 1].focus();
+            }
+        }
+
+        async function verifyAndComplete() {
+            const inputs = document.querySelectorAll('#doctorOtpInputs input');
+            const otp = Array.from(inputs).map(i => i.value).join('');
+            const errorEl = document.getElementById('otpVerifyError');
+
+            if (otp.length !== 6) {
+                errorEl.textContent = 'Please enter the full 6-digit OTP';
+                return;
+            }
+
+            const btn = document.getElementById('verifyCompleteBtn');
+            btn.disabled = true;
+            btn.textContent = 'Verifying...';
+            errorEl.textContent = '';
+
+            try {
+                const result = await API.post(`/api/appointments/${verifyAptId}/otp/verify`, { otp: otp });
+                if (result.success) {
+                    closeModal('otpVerifyModal');
+                    showToast('✓ OTP verified — appointment completed!', 'success');
+                    loadAppointments();
+                } else {
+                    errorEl.textContent = result.message || 'Invalid or expired OTP';
+                }
+            } catch (e) {
+                errorEl.textContent = 'Verification failed. Please try again.';
+            }
+
+            btn.disabled = false;
+            btn.textContent = '✓ Verify & Complete';
+        }
+
+        async function emergencyCancel(aptId) {
+            const reason = prompt('Please provide a reason for emergency cancellation:');
+            if (!reason) return;
+
+            try {
+                const result = await API.post(`/api/appointments/${aptId}/emergency-cancel`, { reason: reason });
+                if (result.success) {
+                    showToast('Emergency cancellation processed', 'success');
+                    loadAppointments();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (e) {
+                showToast('Cancellation failed', 'error');
+            }
+        }
+
+        // --- Availability ---
+        async function loadAvailability() {
+            const formEl = document.getElementById('weeklyAvailabilityForm');
+            formEl.innerHTML = '<div class="spinner"></div>';
+
+            try {
+                const result = await API.get('/api/appointments/availability');
+                if (result.success) {
+                    weeklyAvailability = result.data || [];
+                    renderAvailabilityForm();
+                }
+            } catch (e) {
+                formEl.innerHTML = '<p style="color:var(--danger)">Failed to load weekly availability</p>';
+            }
+        }
+
+        function renderAvailabilityForm() {
+            const formEl = document.getElementById('weeklyAvailabilityForm');
+            const rulesByDay = new Map();
+
+            weeklyAvailability.forEach(rule => {
+                if (!rulesByDay.has(rule.weekday)) {
+                    rulesByDay.set(rule.weekday, rule);
+                }
+            });
+
+            formEl.innerHTML = weekdayLabels.map((label, weekday) => {
+                const rule = rulesByDay.get(weekday);
+                const enabled = !!rule;
+                const startTime = rule ? rule.start_time : '09:00';
+                const endTime = rule ? rule.end_time : '17:00';
+
+                return `
+                    <div class="card" style="padding:16px;display:grid;grid-template-columns:160px 1fr 1fr;gap:12px;align-items:end">
+                        <div class="form-group" style="margin-bottom:0">
+                            <label class="form-label" style="display:flex;align-items:center;gap:8px">
+                                <input type="checkbox" class="weekday-enabled" data-weekday="${weekday}" ${enabled ? 'checked' : ''}>
+                                ${label}
+                            </label>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0">
+                            <label class="form-label">Start Time</label>
+                            <input type="time" class="form-input weekday-start" data-weekday="${weekday}" value="${startTime}">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0">
+                            <label class="form-label">End Time</label>
+                            <input type="time" class="form-input weekday-end" data-weekday="${weekday}" value="${endTime}">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function saveAvailability() {
+            const slotDuration = parseInt(document.getElementById('slotDuration').value, 10) || 30;
+            const availability = [];
+
+            document.querySelectorAll('.weekday-enabled').forEach(checkbox => {
+                if (!checkbox.checked) return;
+                const weekday = parseInt(checkbox.dataset.weekday, 10);
+                const start = document.querySelector(`.weekday-start[data-weekday="${weekday}"]`).value;
+                const end = document.querySelector(`.weekday-end[data-weekday="${weekday}"]`).value;
+
+                if (!start || !end) {
+                    availability.push(null);
+                    return;
+                }
+
+                availability.push({ weekday, start_time: start, end_time: end });
+            });
+
+            if (availability.includes(null)) {
+                showToast('Please fill start and end times for all enabled days', 'error');
+                return;
+            }
+
+            if (availability.length === 0) {
+                showToast('Enable at least one weekday', 'error');
+                return;
+            }
+
+            try {
+                const result = await API.put('/api/appointments/availability', {
+                    weekly_availability: availability,
+                    slot_duration_minutes: slotDuration
+                });
+
+                if (result.success) {
+                    weeklyAvailability = result.data || [];
+                    renderAvailabilityForm();
+                    showToast('Weekly availability saved', 'success');
+                    loadSlots();
+                } else {
+                    showToast(result.message || 'Failed to save availability', 'error');
+                }
+            } catch (e) {
+                showToast('Failed to save availability', 'error');
+            }
+        }
+
+        // --- Monthly preview slots ---
+        async function loadSlots() {
+            const month = document.getElementById('slotMonthFilter').value;
+            const slotsEl = document.getElementById('slotList');
+            slotsEl.innerHTML = '<div class="spinner" style="grid-column:1/-1"></div>';
+
+            try {
+                let url = '/api/appointments/slots/doctor';
+                if (month) url += `?month=${month}`;
+                const result = await API.get(url);
+                if (result.success) {
+                    allSlots = result.data;
+                    document.getElementById('statSlots').textContent = allSlots.length;
+                    renderSlots();
+                }
+            } catch (e) {
+                slotsEl.innerHTML = '<p style="color:var(--danger);grid-column:1/-1">Failed to load slots</p>';
+            }
+        }
+
+        function renderSlots() {
+            const slotsEl = document.getElementById('slotList');
+            if (allSlots.length === 0) {
+                slotsEl.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><h3>No slots for this month</h3><p>Save a weekly availability pattern to generate slots automatically.</p></div>';
+                return;
+            }
+
+            slotsEl.innerHTML = allSlots.map(s => `
+                <div class="slot-item" style="cursor:default;padding:12px;position:relative;${s.is_booked ? 'opacity:0.6' : ''}">
+                    <div style="font-size:0.68rem;color:var(--text-light);margin-bottom:4px">${s.slot_date}</div>
+                    <div class="slot-time">${s.start_time}</div>
+                    <div style="font-size:0.7rem;color:var(--text-secondary)">${s.end_time}</div>
+                    <div style="font-size:0.65rem;margin-top:4px;color:${s.is_booked ? 'var(--danger)' : 'var(--success)'}">
+                        ${s.is_booked ? 'Booked' : 'Available'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- Profile ---
+        async function saveProfile(e) {
+            e.preventDefault();
+            try {
+                const result = await API.put('/api/doctors/profile', {
+                    full_name: document.getElementById('profileName').value,
+                    hospital: document.getElementById('profileHospital').value,
+                    experience_years: parseInt(document.getElementById('profileExperience').value) || 0,
+                    bio: document.getElementById('profileBio').value
+                });
+                if (result.success) {
+                    showToast('Profile updated', 'success');
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (e) {
+                showToast('Failed to update profile', 'error');
+            }
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+    </script>
+</body>
+
+</html>
